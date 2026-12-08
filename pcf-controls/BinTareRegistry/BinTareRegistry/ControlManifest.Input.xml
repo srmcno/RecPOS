@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<manifest>
+  <control namespace="RecPOS" constructor="BinTareRegistry" version="1.0.0" display-name-key="RecPOS Receiving Bin Tare Registry" description-key="Maintains standardized receiving bins, approved tare weights, durable label verification schedules, and periodic recalibration audit logs." control-type="virtual">
+    <external-service-usage enabled="false" />
+    <property name="facilityCode" display-name-key="Facility Code" description-key="Facility code (e.g. DUR)" of-type="SingleLine.Text" usage="input" required="false" />
+    <property name="currentUserName" display-name-key="Current User Name" description-key="Supervisor performing tare verification" of-type="SingleLine.Text" usage="input" required="false" />
+    <property name="binsJson" display-name-key="Receiving Bins JSON" description-key="Serialized ReceivingBinRecord array" of-type="Multiple" usage="input" required="false" />
+    <property name="auditsJson" display-name-key="Tare Audits JSON" description-key="Serialized BinTareAuditRecord array" of-type="Multiple" usage="input" required="false" />
+    <property name="hostActionJson" display-name-key="Host Action JSON" description-key="Structured LOG_BIN_AUDIT action payload" of-type="Multiple" usage="output" required="false" />
+    <resources>
+      <code path="index.ts" order="1" />
+      <platform-library name="React" version="16.14.0" />
+      <platform-library name="Fluent" version="9.68.0" />
+    </resources>
+  </control>
+</manifest>

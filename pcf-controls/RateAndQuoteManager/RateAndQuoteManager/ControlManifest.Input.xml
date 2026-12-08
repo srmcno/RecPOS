@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<manifest>
+  <control namespace="RecPOS" constructor="RateAndQuoteManager" version="1.0.0" display-name-key="RecPOS Payout Rate &amp; Buyer Quote Manager" description-key="Management governance console for recording confirmed downstream buyer quotes, checking operating margin spread, publishing customer payout rates with effective dates, or suspending purchasing." control-type="virtual">
+    <external-service-usage enabled="false" />
+    <property name="facilityCode" display-name-key="Facility Code" description-key="Facility code (e.g. DUR)" of-type="SingleLine.Text" usage="input" required="false" />
+    <property name="currentUserName" display-name-key="Current Manager Name" description-key="Signed-in manager display name" of-type="SingleLine.Text" usage="input" required="false" />
+    <property name="ratesJson" display-name-key="Rate History JSON" description-key="Serialized PayoutRateRecord array" of-type="Multiple" usage="input" required="false" />
+    <property name="hostActionJson" display-name-key="Host Action JSON" description-key="Structured PUBLISH_RATE action payload" of-type="Multiple" usage="output" required="false" />
+    <resources>
+      <code path="index.ts" order="1" />
+      <platform-library name="React" version="16.14.0" />
+      <platform-library name="Fluent" version="9.68.0" />
+    </resources>
+  </control>
+</manifest>

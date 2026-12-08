@@ -1,0 +1,14 @@
+<environmentvariabledefinition schemaname="recpos_SharePointSiteUrl">
+  <defaultvalue>https://contoso.sharepoint.com/sites/RecPOS</defaultvalue>
+  <description default="Target SharePoint Online site URL hosting RecPOS Lists and Scale Photos library.">
+    <label description="Target SharePoint Online site URL hosting RecPOS Lists and Scale Photos library." languagecode="1033" />
+  </description>
+  <displayname default="RecPOS SharePoint Site URL">
+    <label description="RecPOS SharePoint Site URL" languagecode="1033" />
+  </displayname>
+  <introducedversion>1.0.0.0</introducedversion>
+  <iscustomizable>1</iscustomizable>
+  <isrequired>1</isrequired>
+  <secretstore>0</secretstore>
+  <type>100000000</type>
+</environmentvariabledefinition>

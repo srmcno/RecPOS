@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<manifest>
+  <control namespace="RecPOS" constructor="SupervisorOverrideModal" version="1.0.0" display-name-key="RecPOS Supervisor Override &amp; Void" description-key="Role-gated authorization dialog for supervisor-approved manual payment adjustments, tare/rate exceptions, and voids with full audit documentation." control-type="virtual">
+    <external-service-usage enabled="false" />
+    <property name="userRole" display-name-key="User Role" description-key="employee | supervisor | manager" of-type="SingleLine.Text" usage="input" required="false" />
+    <property name="currentUserName" display-name-key="Current User Name" description-key="Signed-in supervisor or employee display name" of-type="SingleLine.Text" usage="input" required="false" />
+    <property name="transactionJson" display-name-key="Target Transaction JSON" description-key="Serialized transaction details requiring adjustment or void" of-type="Multiple" usage="input" required="false" />
+    <property name="hostActionJson" display-name-key="Host Action JSON" description-key="Structured SUBMIT_OVERRIDE or CLOSE_MODAL action payload" of-type="Multiple" usage="output" required="false" />
+    <resources>
+      <code path="index.ts" order="1" />
+      <platform-library name="React" version="16.14.0" />
+      <platform-library name="Fluent" version="9.68.0" />
+    </resources>
+  </control>
+</manifest>

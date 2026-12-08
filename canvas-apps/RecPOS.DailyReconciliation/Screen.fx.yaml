@@ -1,0 +1,73 @@
+# RecPOS — App 3: Daily Cash & Audit Reconciliation (Canvas App Shell hosting 2 PCF Controls)
+# Data Sources: RecPOS_DailyReconciliations, RecPOS_CanTransactions, RecPOS_TransactionAdjustments
+
+App As appinfo:
+    OnStart: |-
+        Set(gFacilityCode, "DUR");
+        Set(gOperatingDate, Text(Today(), "yyyy-mm-dd"));
+        Set(gCurrentUserName, User().FullName);
+        Set(gUserRole, If(CountRows(Filter(Office365Groups.ListGroupMembers("RecPOS-Supervisors-GroupId").value, mail = User().Email)) > 0, "supervisor", "employee"));
+        ClearCollect(colDayTxns, Filter(RecPOS_CanTransactions, FacilityCode = gFacilityCode && OperatingDate = gOperatingDate));
+        Set(gTodayReconciliation, First(Filter(RecPOS_DailyReconciliations, FacilityCode = gFacilityCode && OperatingDate = gOperatingDate)));
+        Set(gPriorReconciliation, First(SortByColumns(Filter(RecPOS_DailyReconciliations, FacilityCode = gFacilityCode && OperatingDate <> gOperatingDate), "OperatingDate", SortOrder.Descending)));
+
+ScrDailyReconciliation As screen:
+    Fill: =RGBA(245, 247, 250, 1)
+
+    CashReconciliationHost As RecPOS.DailyCashReconciliation:
+        X: =0
+        Y: =0
+        Width: =Parent.Width
+        Height: =Parent.Height * 0.58
+        facilityCode: =gFacilityCode
+        operatingDate: =gOperatingDate
+        userRole: =gUserRole
+        currentUserName: =gCurrentUserName
+        currentReconciliationJson: =JSON(gTodayReconciliation)
+        priorReconciliationJson: =JSON(gPriorReconciliation)
+        dayTransactionsJson: =JSON(colDayTxns)
+        OnChange: |-
+            With(
+                { action: ParseJSON(Self.hostActionJson) },
+                If(
+                    Text(action.actionType) = "SAVE_RECONCILIATION",
+                    Patch(
+                        RecPOS_DailyReconciliations,
+                        Coalesce(gTodayReconciliation, Defaults(RecPOS_DailyReconciliations)),
+                        {
+                            Title: Concatenate(gFacilityCode, "-", gOperatingDate),
+                            ReconciliationId: Concatenate("REC-", gFacilityCode, "-", gOperatingDate),
+                            FacilityCode: gFacilityCode,
+                            OperatingDate: gOperatingDate,
+                            ShiftStatus: { Value: Text(action.payload.shiftStatus) },
+                            BeginningKioskCash: Value(action.payload.beginningKioskCash),
+                            CashAddedToKiosk: Value(action.payload.cashAddedToKiosk),
+                            SystemTotalCashDispensed: Value(action.payload.systemTotalCashDispensed),
+                            ExpectedEndingCash: Value(action.payload.expectedEndingCash),
+                            ActualEndingCash: Value(action.payload.actualEndingCash),
+                            CashVariance: Value(action.payload.cashVariance),
+                            TransactionCount: Value(action.payload.transactionCount),
+                            RejectedLoadCount: Value(action.payload.rejectedLoadCount),
+                            TotalPoundsPurchased: Value(action.payload.totalPoundsPurchased),
+                            AveragePayoutPerLb: Value(action.payload.averagePayoutPerLb),
+                            VoidedAdjustedCount: Value(action.payload.voidedAdjustedCount),
+                            MissingPhotoCount: Value(action.payload.missingPhotoCount),
+                            DuplicatePlateAlertCount: Value(action.payload.duplicatePlateAlertCount),
+                            AllMaterialSecuredConfirmed: Boolean(action.payload.allMaterialSecuredConfirmed),
+                            DiscrepancyNotes: Text(action.payload.discrepancyNotes),
+                            EmployeeSignedBy: Text(action.payload.employeeSignedBy),
+                            SupervisorSignedBy: Text(action.payload.supervisorSignedBy)
+                        }
+                    );
+                    Set(gTodayReconciliation, First(Filter(RecPOS_DailyReconciliations, FacilityCode = gFacilityCode && OperatingDate = gOperatingDate)))
+                )
+            )
+
+    AuditQueueHost As RecPOS.AuditExceptionQueue:
+        X: =0
+        Y: =Parent.Height * 0.58
+        Width: =Parent.Width
+        Height: =Parent.Height * 0.42
+        dayTransactionsJson: =JSON(colDayTxns)
+        userRole: =gUserRole
+        currentUserName: =gCurrentUserName

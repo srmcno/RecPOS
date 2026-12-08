@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<manifest>
+  <control namespace="RecPOS" constructor="ScalePhotoCapture" version="1.0.0" display-name-key="RecPOS Scale Photo Capture" description-key="Captures and verifies mandatory platform scale photographs alongside entered gross weight and receiving bin ID." control-type="virtual">
+    <external-service-usage enabled="false" />
+    <property name="expectedGrossWeightLb" display-name-key="Expected Gross Weight (lb)" description-key="Gross weight entered by employee to verify against photo" of-type="Decimal" usage="input" required="false" />
+    <property name="binNumber" display-name-key="Receiving Bin Number" description-key="Bin ID being weighed" of-type="SingleLine.Text" usage="input" required="false" />
+    <property name="existingPhotoUrl" display-name-key="Existing Photo URL" description-key="Optional saved SharePoint photo URL" of-type="SingleLine.Text" usage="input" required="false" />
+    <property name="photoDataUrl" display-name-key="Captured Photo Data URL" description-key="Compressed JPEG data URL emitted to Canvas host" of-type="Multiple" usage="output" required="false" />
+    <property name="hostActionJson" display-name-key="Host Action JSON" description-key="Structured action payload emitted on confirmation" of-type="Multiple" usage="output" required="false" />
+    <resources>
+      <code path="index.ts" order="1" />
+      <platform-library name="React" version="16.14.0" />
+      <platform-library name="Fluent" version="9.68.0" />
+    </resources>
+  </control>
+</manifest>

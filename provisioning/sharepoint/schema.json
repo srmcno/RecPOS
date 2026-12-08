@@ -1,0 +1,309 @@
+{
+  "programName": "Aluminum Can Purchasing Program (RecPOS)",
+  "pilotFacility": {
+    "facilityCode": "DUR",
+    "facilityName": "Durant Recycling Facility",
+    "pilotDays": 90
+  },
+  "securityGroups": [
+    {
+      "name": "RecPOS-Employees",
+      "description": "Frontline receiving & scale station staff. Read-only on rates/bins; create-only via Power Apps/Flows on transactions."
+    },
+    {
+      "name": "RecPOS-Supervisors",
+      "description": "Shift supervisors authorized for bin tare audits, payment overrides/voids, and daily reconciliation sign-off."
+    },
+    {
+      "name": "RecPOS-Managers",
+      "description": "Program managers & finance authorized for buyer quotes, payout rate changes/suspensions, shipments, costs, and KPI reports."
+    }
+  ],
+  "documentLibraries": [
+    {
+      "name": "RecPOS_ScalePhotos",
+      "title": "RecPOS Scale Photographs",
+      "description": "Mandatory scale-weight photographs linked to every aluminum purchase transaction.",
+      "columns": [
+        { "name": "TransactionNumber", "type": "Text", "indexed": true, "required": true },
+        { "name": "FacilityCode", "type": "Text", "indexed": true, "required": true },
+        { "name": "OperatingDate", "type": "Text", "indexed": true, "required": true },
+        { "name": "GrossWeightLb", "type": "Number", "required": false },
+        { "name": "CapturedBy", "type": "Text", "required": false }
+      ],
+      "permissions": {
+        "RecPOS-Employees": "ContributeNoDelete",
+        "RecPOS-Supervisors": "ContributeNoDelete",
+        "RecPOS-Managers": "Full Control"
+      }
+    },
+    {
+      "name": "RecPOS_PilotReports",
+      "title": "RecPOS Scheduled Reports & Buyer Quotes",
+      "description": "Archived daily/weekly/monthly operational reports, customer receipts, and written downstream buyer quotes.",
+      "columns": [
+        { "name": "ReportType", "type": "Choice", "choices": ["DailyDigest", "WeeklyDigest", "MonthlyKPI", "Pilot90Review", "BuyerQuote", "ReceiptArchive"] },
+        { "name": "FacilityCode", "type": "Text", "indexed": true },
+        { "name": "PeriodLabel", "type": "Text", "indexed": true }
+      ],
+      "permissions": {
+        "RecPOS-Employees": "None",
+        "RecPOS-Supervisors": "Read",
+        "RecPOS-Managers": "Full Control"
+      }
+    }
+  ],
+  "lists": [
+    {
+      "name": "RecPOS_Facilities",
+      "title": "RecPOS Facilities",
+      "permissions": {
+        "RecPOS-Employees": "Read",
+        "RecPOS-Supervisors": "Read",
+        "RecPOS-Managers": "Edit"
+      },
+      "columns": [
+        { "name": "FacilityCode", "type": "Text", "indexed": true, "required": true },
+        { "name": "FacilityName", "type": "Text", "required": true },
+        { "name": "FacilityStatus", "type": "Choice", "choices": ["Pilot", "Active", "Inactive"] },
+        { "name": "DuplicatePlateWindowHours", "type": "Number", "default": 24 },
+        { "name": "DuplicatePlateThreshold", "type": "Number", "default": 2 },
+        { "name": "MaxSingleTransactionLb", "type": "Number", "default": 300 },
+        { "name": "MinRecommendedMarginPerLb", "type": "Number", "default": 0.1 }
+      ]
+    },
+    {
+      "name": "RecPOS_PayoutRates",
+      "title": "RecPOS Payout Rates & Buyer Quotes",
+      "permissions": {
+        "RecPOS-Employees": "Read",
+        "RecPOS-Supervisors": "Read",
+        "RecPOS-Managers": "Edit"
+      },
+      "columns": [
+        { "name": "RateId", "type": "Text", "indexed": true, "required": true },
+        { "name": "FacilityCode", "type": "Text", "indexed": true, "required": true },
+        { "name": "PayoutRatePerLb", "type": "Currency", "required": true },
+        { "name": "EffectiveDateTime", "type": "DateTime", "indexed": true, "required": true },
+        { "name": "EndDateTime", "type": "DateTime" },
+        { "name": "RateStatus", "type": "Choice", "indexed": true, "choices": ["Active", "Scheduled", "Suspended", "Expired"] },
+        { "name": "SuspensionReason", "type": "Note" },
+        { "name": "BuyerName", "type": "Text", "required": true },
+        { "name": "BuyerQuotePerLb", "type": "Currency", "required": true },
+        { "name": "BuyerQuoteDate", "type": "DateTime", "required": true },
+        { "name": "BuyerQuoteReference", "type": "Text" },
+        { "name": "ApprovedBy", "type": "Text", "required": true }
+      ]
+    },
+    {
+      "name": "RecPOS_ReceivingBins",
+      "title": "RecPOS Receiving Bins",
+      "permissions": {
+        "RecPOS-Employees": "Read",
+        "RecPOS-Supervisors": "Edit",
+        "RecPOS-Managers": "Edit"
+      },
+      "columns": [
+        { "name": "BinNumber", "type": "Text", "indexed": true, "required": true },
+        { "name": "FacilityCode", "type": "Text", "indexed": true, "required": true },
+        { "name": "ApprovedTareWeightLb", "type": "Number", "required": true },
+        { "name": "LastVerifiedDate", "type": "DateTime", "required": true },
+        { "name": "LastVerifiedBy", "type": "Text", "required": true },
+        { "name": "NextVerificationDueDate", "type": "DateTime", "indexed": true },
+        { "name": "ConditionStatus", "type": "Choice", "indexed": true, "choices": ["Active", "NeedsRecalibration", "Damaged", "Retired"] },
+        { "name": "Notes", "type": "Note" }
+      ]
+    },
+    {
+      "name": "RecPOS_BinTareAudits",
+      "title": "RecPOS Bin Tare Verification Audits",
+      "permissions": {
+        "RecPOS-Employees": "Read",
+        "RecPOS-Supervisors": "ContributeNoDelete",
+        "RecPOS-Managers": "Edit"
+      },
+      "columns": [
+        { "name": "BinNumber", "type": "Text", "indexed": true, "required": true },
+        { "name": "VerificationDate", "type": "DateTime", "indexed": true, "required": true },
+        { "name": "PreviousTareWeightLb", "type": "Number", "required": true },
+        { "name": "MeasuredTareWeightLb", "type": "Number", "required": true },
+        { "name": "VarianceLb", "type": "Number", "required": true },
+        { "name": "VerifiedBy", "type": "Text", "required": true },
+        { "name": "ActionTaken", "type": "Choice", "choices": ["Confirmed", "UpdatedTare", "FlaggedForRepair", "Retired"] },
+        { "name": "Notes", "type": "Note" }
+      ]
+    },
+    {
+      "name": "RecPOS_CanTransactions",
+      "title": "RecPOS Aluminum Can Transactions",
+      "permissions": {
+        "RecPOS-Employees": "Read",
+        "RecPOS-Supervisors": "Read",
+        "RecPOS-Managers": "Read",
+        "Note": "Writes mediated by Power Automate Service Account to prevent client tampering with tare, rate, or final payment."
+      },
+      "columns": [
+        { "name": "TransactionNumber", "type": "Text", "indexed": true, "required": true },
+        { "name": "FacilityCode", "type": "Text", "indexed": true, "required": true },
+        { "name": "OperatingDate", "type": "Text", "indexed": true, "required": true },
+        { "name": "ArrivalDateTime", "type": "DateTime" },
+        { "name": "TransactionDateTime", "type": "DateTime", "indexed": true, "required": true },
+        { "name": "CompletedDateTime", "type": "DateTime" },
+        { "name": "CustomerName", "type": "Text", "required": true },
+        { "name": "VehicleLicensePlate", "type": "Text", "indexed": true, "required": true },
+        { "name": "EmployeeId", "type": "Text", "required": true },
+        { "name": "EmployeeName", "type": "Text", "required": true },
+        { "name": "BinNumber", "type": "Text", "required": true },
+        { "name": "InspectionStatus", "type": "Choice", "indexed": true, "choices": ["Accepted", "PartialContaminated", "Rejected"] },
+        { "name": "MagnetCheckCompleted", "type": "Boolean" },
+        { "name": "ContaminationCategoriesJson", "type": "Note" },
+        { "name": "ContaminationNotes", "type": "Note" },
+        { "name": "ScaleZeroConfirmed", "type": "Boolean" },
+        { "name": "GrossWeightLb", "type": "Number" },
+        { "name": "BinTareWeightLb", "type": "Number" },
+        { "name": "NetPayableWeightLb", "type": "Number" },
+        { "name": "PayoutRatePerLb", "type": "Currency" },
+        { "name": "CalculatedPayment", "type": "Currency" },
+        { "name": "FinalPayment", "type": "Currency" },
+        { "name": "ScalePhotoUrl", "type": "URL" },
+        { "name": "PaymentStatus", "type": "Choice", "indexed": true, "choices": ["InProgress", "PendingKiosk", "Paid", "Voided", "RejectedNoPay"] },
+        { "name": "PaymentIssuedConfirmedBy", "type": "Text" },
+        { "name": "PaymentIssuedDateTime", "type": "DateTime" },
+        { "name": "MovedToSecuredStorage", "type": "Boolean" },
+        { "name": "SecuredStorageTimestamp", "type": "DateTime" },
+        { "name": "ReceiptIssued", "type": "Boolean" },
+        { "name": "HasSupervisorOverride", "type": "Boolean" },
+        { "name": "OverrideId", "type": "Text" },
+        { "name": "DuplicatePlateFlag", "type": "Boolean" },
+        { "name": "WaitTimeMinutes", "type": "Number" }
+      ]
+    },
+    {
+      "name": "RecPOS_TransactionAdjustments",
+      "title": "RecPOS Supervisor Adjustments & Voids",
+      "permissions": {
+        "RecPOS-Employees": "Read",
+        "RecPOS-Supervisors": "Read",
+        "RecPOS-Managers": "Read",
+        "Note": "Append-only via Supervisor Override Power Automate Flow."
+      },
+      "columns": [
+        { "name": "AdjustmentId", "type": "Text", "indexed": true, "required": true },
+        { "name": "TransactionNumber", "type": "Text", "indexed": true, "required": true },
+        { "name": "AdjustmentType", "type": "Choice", "choices": ["PaymentOverride", "TareOverride", "RateOverride", "Void"] },
+        { "name": "OriginalValue", "type": "Text", "required": true },
+        { "name": "AdjustedValue", "type": "Text", "required": true },
+        { "name": "Reason", "type": "Note", "required": true },
+        { "name": "RequestedBy", "type": "Text", "required": true },
+        { "name": "AuthorizedBy", "type": "Text", "required": true },
+        { "name": "AuthorizedDateTime", "type": "DateTime", "indexed": true, "required": true }
+      ]
+    },
+    {
+      "name": "RecPOS_DailyReconciliations",
+      "title": "RecPOS Daily Cash & Audit Reconciliations",
+      "permissions": {
+        "RecPOS-Employees": "ContributeNoDelete",
+        "RecPOS-Supervisors": "Edit",
+        "RecPOS-Managers": "Edit"
+      },
+      "columns": [
+        { "name": "ReconciliationId", "type": "Text", "indexed": true, "required": true },
+        { "name": "FacilityCode", "type": "Text", "indexed": true, "required": true },
+        { "name": "OperatingDate", "type": "Text", "indexed": true, "required": true },
+        { "name": "ShiftStatus", "type": "Choice", "indexed": true, "choices": ["Open", "PendingSupervisorReview", "Reconciled", "DiscrepancyReported"] },
+        { "name": "BeginningKioskCash", "type": "Currency" },
+        { "name": "CashAddedToKiosk", "type": "Currency" },
+        { "name": "SystemTotalCashDispensed", "type": "Currency" },
+        { "name": "ExpectedEndingCash", "type": "Currency" },
+        { "name": "ActualEndingCash", "type": "Currency" },
+        { "name": "CashVariance", "type": "Currency" },
+        { "name": "TransactionCount", "type": "Number" },
+        { "name": "RejectedLoadCount", "type": "Number" },
+        { "name": "TotalPoundsPurchased", "type": "Number" },
+        { "name": "AveragePayoutPerLb", "type": "Currency" },
+        { "name": "VoidedAdjustedCount", "type": "Number" },
+        { "name": "MissingPhotoCount", "type": "Number" },
+        { "name": "DuplicatePlateAlertCount", "type": "Number" },
+        { "name": "AllMaterialSecuredConfirmed", "type": "Boolean" },
+        { "name": "DiscrepancyNotes", "type": "Note" },
+        { "name": "DiscrepancyReportedTo", "type": "Text" },
+        { "name": "EmployeeSignedBy", "type": "Text" },
+        { "name": "EmployeeSignedAt", "type": "DateTime" },
+        { "name": "SupervisorSignedBy", "type": "Text" },
+        { "name": "SupervisorSignedAt", "type": "DateTime" }
+      ]
+    },
+    {
+      "name": "RecPOS_AluminumShipments",
+      "title": "RecPOS Aluminum Shipments & Sales",
+      "permissions": {
+        "RecPOS-Employees": "None",
+        "RecPOS-Supervisors": "Read",
+        "RecPOS-Managers": "Edit"
+      },
+      "columns": [
+        { "name": "ShipmentId", "type": "Text", "indexed": true, "required": true },
+        { "name": "FacilityCode", "type": "Text", "indexed": true, "required": true },
+        { "name": "ShipmentDate", "type": "DateTime", "indexed": true, "required": true },
+        { "name": "BuyerName", "type": "Text", "required": true },
+        { "name": "ShippedWeightLb", "type": "Number", "required": true },
+        { "name": "SalePricePerLb", "type": "Currency", "required": true },
+        { "name": "GrossSalesRevenue", "type": "Currency", "required": true },
+        { "name": "HaulingCost", "type": "Currency" },
+        { "name": "ScaleTicketReference", "type": "Text" },
+        { "name": "LotStatus", "type": "Choice", "indexed": true, "choices": ["AwaitingShipment", "InTransit", "Settled"] },
+        { "name": "Notes", "type": "Note" }
+      ]
+    },
+    {
+      "name": "RecPOS_ProgramOperatingCosts",
+      "title": "RecPOS Program Operating Costs",
+      "permissions": {
+        "RecPOS-Employees": "None",
+        "RecPOS-Supervisors": "Read",
+        "RecPOS-Managers": "Edit"
+      },
+      "columns": [
+        { "name": "CostId", "type": "Text", "indexed": true, "required": true },
+        { "name": "FacilityCode", "type": "Text", "indexed": true, "required": true },
+        { "name": "PeriodMonth", "type": "Text", "indexed": true, "required": true },
+        { "name": "CostCategory", "type": "Choice", "indexed": true, "choices": ["Transportation", "IncrementalLabor", "Supplies", "Equipment", "TransactionCosts", "Other"] },
+        { "name": "Amount", "type": "Currency", "required": true },
+        { "name": "VendorOrDescription", "type": "Text", "required": true },
+        { "name": "RecordedBy", "type": "Text", "required": true }
+      ]
+    },
+    {
+      "name": "RecPOS_CustomerQueue",
+      "title": "RecPOS Customer Check-In Queue",
+      "permissions": {
+        "RecPOS-Employees": "Edit",
+        "RecPOS-Supervisors": "Edit",
+        "RecPOS-Managers": "Edit"
+      },
+      "columns": [
+        { "name": "FacilityCode", "type": "Text", "indexed": true, "required": true },
+        { "name": "CustomerName", "type": "Text", "required": true },
+        { "name": "VehicleLicensePlate", "type": "Text", "indexed": true, "required": true },
+        { "name": "CheckedInAt", "type": "DateTime", "indexed": true, "required": true },
+        { "name": "PrivacyAcknowledged", "type": "Boolean" },
+        { "name": "QueueStatus", "type": "Choice", "indexed": true, "choices": ["Waiting", "AtScale", "Completed", "Cancelled"] }
+      ]
+    },
+    {
+      "name": "RecPOS_TransactionCounters",
+      "title": "RecPOS Atomic Sequence Counters",
+      "permissions": {
+        "RecPOS-Employees": "None",
+        "RecPOS-Supervisors": "Read",
+        "RecPOS-Managers": "Read",
+        "Note": "Updated exclusively by Flow 1 with concurrency degree=1 to guarantee strictly unique sequential transaction numbers."
+      },
+      "columns": [
+        { "name": "CounterKey", "type": "Text", "indexed": true, "required": true },
+        { "name": "LastSequenceNumber", "type": "Number", "required": true }
+      ]
+    }
+  ]
+}

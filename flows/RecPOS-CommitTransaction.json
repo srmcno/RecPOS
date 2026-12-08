@@ -1,0 +1,246 @@
+{
+  "properties": {
+    "connectionReferences": {
+      "shared_sharepointonline": {
+        "runtimeSource": "embedded",
+        "connection": {
+          "connectionReferenceLogicalName": "recpos_sharedsharepointonline"
+        },
+        "api": {
+          "name": "shared_sharepointonline"
+        }
+      }
+    },
+    "definition": {
+      "$schema": "https://schema.management.azure.com/providers/Microsoft.Logic/schemas/2016-06-01/workflowdefinition.json#",
+      "contentVersion": "1.0.0.0",
+      "parameters": {
+        "$connections": {
+          "defaultValue": {},
+          "type": "Object"
+        },
+        "$authentication": {
+          "defaultValue": {},
+          "type": "SecureObject"
+        },
+        "SharePointSiteUrl (recpos_SharePointSiteUrl)": {
+          "defaultValue": "https://contoso.sharepoint.com/sites/RecPOS",
+          "type": "String",
+          "metadata": {
+            "schemaName": "recpos_SharePointSiteUrl"
+          }
+        }
+      },
+      "triggers": {
+        "manual": {
+          "type": "Request",
+          "kind": "PowerAppV2",
+          "inputs": {
+            "schema": {
+              "type": "object",
+              "properties": {
+                "text": {
+                  "title": "TransactionPayloadJson",
+                  "type": "string",
+                  "x-ms-dynamically-added": true,
+                  "description": "Serialized JSON payload from PosTransactionWizardPCF"
+                }
+              },
+              "required": ["text"]
+            }
+          },
+          "runtimeConfiguration": {
+            "concurrency": {
+              "runs": 1
+            }
+          }
+        }
+      },
+      "actions": {
+        "Parse_Transaction_Payload": {
+          "type": "ParseJson",
+          "runAfter": {},
+          "inputs": {
+            "content": "@json(triggerBody()['text'])",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "facilityCode": { "type": "string" },
+                "customerName": { "type": "string" },
+                "vehicleLicensePlate": { "type": "string" },
+                "employeeId": { "type": "string" },
+                "employeeName": { "type": "string" },
+                "binNumber": { "type": "string" },
+                "inspectionStatus": { "type": "string" },
+                "magnetCheckCompleted": { "type": "boolean" },
+                "contaminationCategories": { "type": "array" },
+                "contaminationNotes": { "type": "string" },
+                "scaleZeroConfirmed": { "type": "boolean" },
+                "grossWeightLb": { "type": "number" },
+                "scalePhotoUrl": { "type": "string" },
+                "arrivalDateTime": { "type": "string" },
+                "movedToSecuredStorage": { "type": "boolean" }
+              }
+            }
+          }
+        },
+        "Lookup_Approved_Bin": {
+          "type": "OpenApiConnection",
+          "runAfter": {
+            "Parse_Transaction_Payload": ["Succeeded"]
+          },
+          "inputs": {
+            "host": {
+              "connectionName": "shared_sharepointonline",
+              "operationId": "GetItems",
+              "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+            },
+            "parameters": {
+              "dataset": "@parameters('SharePointSiteUrl (recpos_SharePointSiteUrl)')",
+              "table": "RecPOS_ReceivingBins",
+              "$filter": "BinNumber eq '@{body('Parse_Transaction_Payload')?['binNumber']}' and ConditionStatus eq 'Active'",
+              "$top": 1
+            },
+            "authentication": "@parameters('$authentication')"
+          }
+        },
+        "Lookup_Active_Payout_Rate": {
+          "type": "OpenApiConnection",
+          "runAfter": {
+            "Parse_Transaction_Payload": ["Succeeded"]
+          },
+          "inputs": {
+            "host": {
+              "connectionName": "shared_sharepointonline",
+              "operationId": "GetItems",
+              "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+            },
+            "parameters": {
+              "dataset": "@parameters('SharePointSiteUrl (recpos_SharePointSiteUrl)')",
+              "table": "RecPOS_PayoutRates",
+              "$filter": "FacilityCode eq '@{body('Parse_Transaction_Payload')?['facilityCode']}' and RateStatus eq 'Active'",
+              "$orderby": "EffectiveDateTime desc",
+              "$top": 1
+            },
+            "authentication": "@parameters('$authentication')"
+          }
+        },
+        "Compute_Server_Verified_Math": {
+          "type": "Compose",
+          "runAfter": {
+            "Lookup_Approved_Bin": ["Succeeded"],
+            "Lookup_Active_Payout_Rate": ["Succeeded"]
+          },
+          "inputs": {
+            "operatingDate": "@formatDateTime(utcNow(), 'yyyy-MM-dd')",
+            "approvedTareLb": "@first(outputs('Lookup_Approved_Bin')?['body/value'])?['ApprovedTareWeightLb']",
+            "activeRatePerLb": "@first(outputs('Lookup_Active_Payout_Rate')?['body/value'])?['PayoutRatePerLb']",
+            "netPayableWeightLb": "@if(equals(body('Parse_Transaction_Payload')?['inspectionStatus'], 'Rejected'), 0, max(0, sub(body('Parse_Transaction_Payload')?['grossWeightLb'], first(outputs('Lookup_Approved_Bin')?['body/value'])?['ApprovedTareWeightLb'])))",
+            "calculatedPayment": "@if(equals(body('Parse_Transaction_Payload')?['inspectionStatus'], 'Rejected'), 0, div(int(add(mul(mul(max(0, sub(body('Parse_Transaction_Payload')?['grossWeightLb'], first(outputs('Lookup_Approved_Bin')?['body/value'])?['ApprovedTareWeightLb'])), first(outputs('Lookup_Active_Payout_Rate')?['body/value'])?['PayoutRatePerLb']), 100), 0.5)), 100))"
+          }
+        },
+        "Lookup_Daily_Counter": {
+          "type": "OpenApiConnection",
+          "runAfter": {
+            "Compute_Server_Verified_Math": ["Succeeded"]
+          },
+          "inputs": {
+            "host": {
+              "connectionName": "shared_sharepointonline",
+              "operationId": "GetItems",
+              "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+            },
+            "parameters": {
+              "dataset": "@parameters('SharePointSiteUrl (recpos_SharePointSiteUrl)')",
+              "table": "RecPOS_TransactionCounters",
+              "$filter": "CounterKey eq '@{body('Parse_Transaction_Payload')?['facilityCode']}-@{formatDateTime(utcNow(), 'yyyyMMdd')}'",
+              "$top": 1
+            },
+            "authentication": "@parameters('$authentication')"
+          }
+        },
+        "Generate_Transaction_Number": {
+          "type": "Compose",
+          "runAfter": {
+            "Lookup_Daily_Counter": ["Succeeded"]
+          },
+          "inputs": "@concat(body('Parse_Transaction_Payload')?['facilityCode'], '-', formatDateTime(utcNow(), 'yyyyMMdd'), '-', formatNumber(add(coalesce(first(outputs('Lookup_Daily_Counter')?['body/value'])?['LastSequenceNumber'], 0), 1), '0000'))"
+        },
+        "Create_Transaction_Record": {
+          "type": "OpenApiConnection",
+          "runAfter": {
+            "Generate_Transaction_Number": ["Succeeded"]
+          },
+          "inputs": {
+            "host": {
+              "connectionName": "shared_sharepointonline",
+              "operationId": "PostItem",
+              "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+            },
+            "parameters": {
+              "dataset": "@parameters('SharePointSiteUrl (recpos_SharePointSiteUrl)')",
+              "table": "RecPOS_CanTransactions",
+              "item": {
+                "Title": "@outputs('Generate_Transaction_Number')",
+                "TransactionNumber": "@outputs('Generate_Transaction_Number')",
+                "FacilityCode": "@body('Parse_Transaction_Payload')?['facilityCode']",
+                "OperatingDate": "@outputs('Compute_Server_Verified_Math')?['operatingDate']",
+                "ArrivalDateTime": "@body('Parse_Transaction_Payload')?['arrivalDateTime']",
+                "TransactionDateTime": "@utcNow()",
+                "CustomerName": "@body('Parse_Transaction_Payload')?['customerName']",
+                "VehicleLicensePlate": "@toUpper(body('Parse_Transaction_Payload')?['vehicleLicensePlate'])",
+                "EmployeeId": "@body('Parse_Transaction_Payload')?['employeeId']",
+                "EmployeeName": "@body('Parse_Transaction_Payload')?['employeeName']",
+                "BinNumber": "@body('Parse_Transaction_Payload')?['binNumber']",
+                "InspectionStatus": { "Value": "@body('Parse_Transaction_Payload')?['inspectionStatus']" },
+                "MagnetCheckCompleted": "@body('Parse_Transaction_Payload')?['magnetCheckCompleted']",
+                "ContaminationCategoriesJson": "@string(body('Parse_Transaction_Payload')?['contaminationCategories'])",
+                "ContaminationNotes": "@body('Parse_Transaction_Payload')?['contaminationNotes']",
+                "ScaleZeroConfirmed": "@body('Parse_Transaction_Payload')?['scaleZeroConfirmed']",
+                "GrossWeightLb": "@body('Parse_Transaction_Payload')?['grossWeightLb']",
+                "BinTareWeightLb": "@outputs('Compute_Server_Verified_Math')?['approvedTareLb']",
+                "NetPayableWeightLb": "@outputs('Compute_Server_Verified_Math')?['netPayableWeightLb']",
+                "PayoutRatePerLb": "@outputs('Compute_Server_Verified_Math')?['activeRatePerLb']",
+                "CalculatedPayment": "@outputs('Compute_Server_Verified_Math')?['calculatedPayment']",
+                "FinalPayment": "@outputs('Compute_Server_Verified_Math')?['calculatedPayment']",
+                "ScalePhotoUrl": "@body('Parse_Transaction_Payload')?['scalePhotoUrl']",
+                "PaymentStatus": {
+                  "Value": "@if(equals(body('Parse_Transaction_Payload')?['inspectionStatus'], 'Rejected'), 'RejectedNoPay', 'Paid')"
+                },
+                "MovedToSecuredStorage": "@body('Parse_Transaction_Payload')?['movedToSecuredStorage']",
+                "ReceiptIssued": true
+              }
+            },
+            "authentication": "@parameters('$authentication')"
+          }
+        },
+        "Respond_to_Canvas_App": {
+          "type": "Response",
+          "kind": "PowerApp",
+          "runAfter": {
+            "Create_Transaction_Record": ["Succeeded"]
+          },
+          "inputs": {
+            "statusCode": 200,
+            "body": {
+              "transactionNumber": "@outputs('Generate_Transaction_Number')",
+              "netPayableWeightLb": "@outputs('Compute_Server_Verified_Math')?['netPayableWeightLb']",
+              "finalPayment": "@outputs('Compute_Server_Verified_Math')?['calculatedPayment']",
+              "recordId": "@string(outputs('Create_Transaction_Record')?['body/ID'])"
+            },
+            "schema": {
+              "type": "object",
+              "properties": {
+                "transactionNumber": { "type": "string" },
+                "netPayableWeightLb": { "type": "number" },
+                "finalPayment": { "type": "number" },
+                "recordId": { "type": "string" }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "schemaVersion": "1.0.0.0"
+}

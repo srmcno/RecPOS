@@ -1,0 +1,18 @@
+<connectionreferences>
+  <connectionreference connectionreferencelogicalname="recpos_sharedsharepointonline">
+    <connectionreferencedisplayname>RecPOS SharePoint Online</connectionreferencedisplayname>
+    <connectorid>/providers/Microsoft.PowerApps/apis/shared_sharepointonline</connectorid>
+    <description>SharePoint Online connection for RecPOS Lists and Scale Photos library.</description>
+    <iscustomizable>1</iscustomizable>
+    <statecode>0</statecode>
+    <statuscode>1</statuscode>
+  </connectionreference>
+  <connectionreference connectionreferencelogicalname="recpos_sharedoffice365">
+    <connectionreferencedisplayname>RecPOS Office 365 Outlook</connectionreferencedisplayname>
+    <connectorid>/providers/Microsoft.PowerApps/apis/shared_office365</connectorid>
+    <description>Office 365 Outlook connection for supervisor override audit alerts, reconciliation discrepancies, and pilot digests.</description>
+    <iscustomizable>1</iscustomizable>
+    <statecode>0</statecode>
+    <statuscode>1</statuscode>
+  </connectionreference>
+</connectionreferences>

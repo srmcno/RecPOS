@@ -1,0 +1,17 @@
+{
+  "name": "recpos",
+  "version": "1.0.0",
+  "private": true,
+  "description": "RecPOS — Power Platform Solutions & Canvas PCF Controls for the Aluminum Can Purchasing Program (Durant Recycling Facility 90-Day Pilot)",
+  "scripts": {
+    "test": "npm --workspace=packages/shared-core test",
+    "build:core": "npm --workspace=packages/shared-core run build",
+    "build:pcf": "node scripts/build-all-pcf.mjs",
+    "build:solutions": "node scripts/build-solutions.mjs",
+    "build:all": "npm run build:core && npm run build:pcf && npm run build:solutions"
+  },
+  "workspaces": [
+    "packages/shared-core",
+    "pcf-controls/*"
+  ]
+}

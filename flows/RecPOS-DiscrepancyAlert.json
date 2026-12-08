@@ -1,0 +1,86 @@
+{
+  "properties": {
+    "connectionReferences": {
+      "shared_sharepointonline": {
+        "runtimeSource": "embedded",
+        "connection": { "connectionReferenceLogicalName": "recpos_sharedsharepointonline" },
+        "api": { "name": "shared_sharepointonline" }
+      },
+      "shared_office365": {
+        "runtimeSource": "embedded",
+        "connection": { "connectionReferenceLogicalName": "recpos_sharedoffice365" },
+        "api": { "name": "shared_office365" }
+      }
+    },
+    "definition": {
+      "$schema": "https://schema.management.azure.com/providers/Microsoft.Logic/schemas/2016-06-01/workflowdefinition.json#",
+      "contentVersion": "1.0.0.0",
+      "parameters": {
+        "$connections": { "defaultValue": {}, "type": "Object" },
+        "$authentication": { "defaultValue": {}, "type": "SecureObject" },
+        "SharePointSiteUrl (recpos_SharePointSiteUrl)": {
+          "defaultValue": "https://contoso.sharepoint.com/sites/RecPOS",
+          "type": "String",
+          "metadata": { "schemaName": "recpos_SharePointSiteUrl" }
+        },
+        "ManagerAlertEmail (recpos_ManagerAlertEmail)": {
+          "defaultValue": "recycling-management@contoso.com",
+          "type": "String",
+          "metadata": { "schemaName": "recpos_ManagerAlertEmail" }
+        }
+      },
+      "triggers": {
+        "When_Reconciliation_Created_Or_Modified": {
+          "type": "OpenApiConnection",
+          "recurrence": { "frequency": "Minute", "interval": 5 },
+          "inputs": {
+            "host": {
+              "connectionName": "shared_sharepointonline",
+              "operationId": "GetOnUpdatedItems",
+              "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+            },
+            "parameters": {
+              "dataset": "@parameters('SharePointSiteUrl (recpos_SharePointSiteUrl)')",
+              "table": "RecPOS_DailyReconciliations"
+            },
+            "authentication": "@parameters('$authentication')"
+          }
+        }
+      },
+      "actions": {
+        "Check_For_Discrepancy_Or_Exceptions": {
+          "type": "If",
+          "runAfter": {},
+          "expression": {
+            "or": [
+              { "not": { "equals": ["@triggerOutputs()?['body/CashVariance']", 0] } },
+              { "greater": ["@triggerOutputs()?['body/MissingPhotoCount']", 0] },
+              { "equals": ["@triggerOutputs()?['body/ShiftStatus/Value']", "DiscrepancyReported"] }
+            ]
+          },
+          "actions": {
+            "Send_Discrepancy_Alert": {
+              "type": "OpenApiConnection",
+              "runAfter": {},
+              "inputs": {
+                "host": {
+                  "connectionName": "shared_office365",
+                  "operationId": "SendEmailV2",
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_office365"
+                },
+                "parameters": {
+                  "emailMessage/To": "@parameters('ManagerAlertEmail (recpos_ManagerAlertEmail)')",
+                  "emailMessage/Subject": "[RecPOS ALERT] Daily Reconciliation Discrepancy — @{triggerOutputs()?['body/FacilityCode']} (@{triggerOutputs()?['body/OperatingDate']})",
+                  "emailMessage/Body": "<p><strong>Action required before next purchasing period begins:</strong></p><ul><li><b>Facility:</b> @{triggerOutputs()?['body/FacilityCode']}</li><li><b>Operating Date:</b> @{triggerOutputs()?['body/OperatingDate']}</li><li><b>Cash Variance:</b> $@{triggerOutputs()?['body/CashVariance']}</li><li><b>Missing Scale Photos:</b> @{triggerOutputs()?['body/MissingPhotoCount']}</li><li><b>Duplicate Plate Alerts:</b> @{triggerOutputs()?['body/DuplicatePlateAlertCount']}</li><li><b>Discrepancy Notes:</b> @{triggerOutputs()?['body/DiscrepancyNotes']}</li></ul>",
+                  "emailMessage/Importance": "High"
+                },
+                "authentication": "@parameters('$authentication')"
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "schemaVersion": "1.0.0.0"
+}

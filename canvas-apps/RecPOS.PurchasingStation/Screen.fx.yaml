@@ -1,0 +1,100 @@
+# RecPOS — App 1: Purchasing Station (Canvas App Shell hosting 4 PCF Controls)
+# Prerequisite: Import RecPOS.Core solution and enable "Power Apps component framework for canvas apps" in PPAC.
+# Data Sources: RecPOS_Facilities, RecPOS_PayoutRates, RecPOS_ReceivingBins, RecPOS_CanTransactions, RecPOS_CustomerQueue
+# Flows Attached: RecPOSCommitTransaction, RecPOSArchiveScalePhoto, RecPOSSupervisorOverride
+
+App As appinfo:
+    OnStart: |-
+        Set(gFacilityCode, "DUR");
+        Set(gCurrentUserName, User().FullName);
+        Set(gCurrentUserEmail, User().Email);
+        Set(gUserRole, If(CountRows(Filter(Office365Groups.ListGroupMembers("RecPOS-Managers-GroupId").value, mail = User().Email)) > 0, "manager", CountRows(Filter(Office365Groups.ListGroupMembers("RecPOS-Supervisors-GroupId").value, mail = User().Email)) > 0, "supervisor", "employee"));
+        Set(gActiveRate, First(SortByColumns(Filter(RecPOS_PayoutRates, FacilityCode = gFacilityCode && RateStatus.Value = "Active"), "EffectiveDateTime", SortOrder.Descending)));
+        ClearCollect(colApprovedBins, Filter(RecPOS_ReceivingBins, FacilityCode = gFacilityCode));
+        ClearCollect(colRecentTxns, Filter(RecPOS_CanTransactions, FacilityCode = gFacilityCode && OperatingDate = Text(Today(), "yyyy-mm-dd")));
+        Set(gConfirmedReceiptJson, "");
+        Set(gShowOverrideModal, false);
+
+ScrPurchasingStation As screen:
+    Fill: =RGBA(245, 247, 250, 1)
+
+    PosWizardHost As RecPOS.PosTransactionWizard:
+        X: =0
+        Y: =0
+        Width: =Parent.Width
+        Height: =Parent.Height
+        facilityCode: =gFacilityCode
+        facilityName: ="Durant Recycling Facility"
+        currentUserName: =gCurrentUserName
+        currentUserId: =gCurrentUserEmail
+        userRole: =gUserRole
+        activeRateJson: =JSON(gActiveRate)
+        binsJson: =JSON(colApprovedBins)
+        recentTransactionsJson: =JSON(colRecentTxns)
+        confirmedTransactionJson: =gConfirmedReceiptJson
+        OnChange: |-
+            With(
+                { action: ParseJSON(Self.hostActionJson) },
+                Switch(
+                    Text(action.actionType),
+                    "COMMIT_TRANSACTION",
+                        Set(varPhotoUrl, If(!IsBlank(Text(action.payload.scalePhotoDataUrl)), RecPOSArchiveScalePhoto.Run(Text(action.payload.provisionalTxnRef), gFacilityCode, Text(action.payload.scalePhotoDataUrl), Value(action.payload.grossWeightLb), gCurrentUserName).scalephotourl, ""));
+                        Set(varCommitResult, RecPOSCommitTransaction.Run(JSON(action.payload)));
+                        Set(gConfirmedReceiptJson, JSON(varCommitResult));
+                        ClearCollect(colRecentTxns, Filter(RecPOS_CanTransactions, FacilityCode = gFacilityCode && OperatingDate = Text(Today(), "yyyy-mm-dd"))),
+                    "REQUEST_SUPERVISOR_OVERRIDE",
+                        Set(gOverrideTargetJson, JSON(action.payload));
+                        Set(gShowOverrideModal, true),
+                    "OPEN_RECEIPT_PREVIEW",
+                        Set(gReceiptPayloadJson, JSON(action.payload));
+                        Navigate(ScrReceiptPrint, ScreenTransition.Fade)
+                )
+            )
+
+    SupervisorOverrideHost As RecPOS.SupervisorOverrideModal:
+        Visible: =gShowOverrideModal
+        X: =(Parent.Width - Self.Width) / 2
+        Y: =40
+        Width: =Min(640, Parent.Width - 32)
+        Height: =Min(620, Parent.Height - 80)
+        userRole: =gUserRole
+        currentUserName: =gCurrentUserName
+        transactionJson: =gOverrideTargetJson
+        OnChange: |-
+            With(
+                { action: ParseJSON(Self.hostActionJson) },
+                Switch(
+                    Text(action.actionType),
+                    "SUBMIT_OVERRIDE",
+                        RecPOSSupervisorOverride.Run(JSON(action.payload));
+                        Set(gShowOverrideModal, false);
+                        Refresh(RecPOS_CanTransactions),
+                    "CLOSE_MODAL",
+                        Set(gShowOverrideModal, false)
+                )
+            )
+
+ScrScalePhotoCapture As screen:
+    ScalePhotoHost As RecPOS.ScalePhotoCapture:
+        X: =0
+        Y: =0
+        Width: =Parent.Width
+        Height: =Parent.Height
+        expectedGrossWeightLb: =Value(gPendingGrossWeight)
+        binNumber: =gPendingBinNumber
+        OnChange: |-
+            Set(gCapturedScalePhotoDataUrl, Self.photoDataUrl);
+            Back()
+
+ScrReceiptPrint As screen:
+    ReceiptHost As RecPOS.ReceiptPreviewPrint:
+        X: =0
+        Y: =0
+        Width: =Parent.Width
+        Height: =Parent.Height
+        receiptJson: =gReceiptPayloadJson
+        OnChange: |-
+            With(
+                { action: ParseJSON(Self.hostActionJson) },
+                If(Text(action.actionType) = "RECEIPT_DONE", Navigate(ScrPurchasingStation, ScreenTransition.Fade))
+            )

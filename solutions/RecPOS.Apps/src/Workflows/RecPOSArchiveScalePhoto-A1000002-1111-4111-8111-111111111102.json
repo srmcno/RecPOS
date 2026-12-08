@@ -1,0 +1,113 @@
+{
+  "properties": {
+    "connectionReferences": {
+      "shared_sharepointonline": {
+        "runtimeSource": "embedded",
+        "connection": {
+          "connectionReferenceLogicalName": "recpos_sharedsharepointonline"
+        },
+        "api": {
+          "name": "shared_sharepointonline"
+        }
+      }
+    },
+    "definition": {
+      "$schema": "https://schema.management.azure.com/providers/Microsoft.Logic/schemas/2016-06-01/workflowdefinition.json#",
+      "contentVersion": "1.0.0.0",
+      "parameters": {
+        "$connections": { "defaultValue": {}, "type": "Object" },
+        "$authentication": { "defaultValue": {}, "type": "SecureObject" },
+        "SharePointSiteUrl (recpos_SharePointSiteUrl)": {
+          "defaultValue": "https://contoso.sharepoint.com/sites/RecPOS",
+          "type": "String",
+          "metadata": { "schemaName": "recpos_SharePointSiteUrl" }
+        }
+      },
+      "triggers": {
+        "manual": {
+          "type": "Request",
+          "kind": "PowerAppV2",
+          "inputs": {
+            "schema": {
+              "type": "object",
+              "properties": {
+                "text": { "title": "TransactionNumber", "type": "string" },
+                "text_1": { "title": "FacilityCode", "type": "string" },
+                "text_2": { "title": "ImageBase64", "type": "string" },
+                "number": { "title": "GrossWeightLb", "type": "number" },
+                "text_3": { "title": "CapturedBy", "type": "string" }
+              },
+              "required": ["text", "text_1", "text_2"]
+            }
+          }
+        }
+      },
+      "actions": {
+        "Create_Scale_Photo_File": {
+          "type": "OpenApiConnection",
+          "runAfter": {},
+          "inputs": {
+            "host": {
+              "connectionName": "shared_sharepointonline",
+              "operationId": "CreateFile",
+              "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+            },
+            "parameters": {
+              "dataset": "@parameters('SharePointSiteUrl (recpos_SharePointSiteUrl)')",
+              "folderPath": "/RecPOS_ScalePhotos/@{formatDateTime(utcNow(), 'yyyy')}/@{formatDateTime(utcNow(), 'MM')}",
+              "name": "@{triggerBody()['text']}.jpg",
+              "body": "@base64ToBinary(last(split(triggerBody()['text_2'], ',')))"
+            },
+            "authentication": "@parameters('$authentication')"
+          }
+        },
+        "Update_Photo_Metadata": {
+          "type": "OpenApiConnection",
+          "runAfter": {
+            "Create_Scale_Photo_File": ["Succeeded"]
+          },
+          "inputs": {
+            "host": {
+              "connectionName": "shared_sharepointonline",
+              "operationId": "PatchFileItem",
+              "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+            },
+            "parameters": {
+              "dataset": "@parameters('SharePointSiteUrl (recpos_SharePointSiteUrl)')",
+              "table": "RecPOS_ScalePhotos",
+              "id": "@outputs('Create_Scale_Photo_File')?['body/ItemId']",
+              "item": {
+                "TransactionNumber": "@triggerBody()['text']",
+                "FacilityCode": "@triggerBody()['text_1']",
+                "OperatingDate": "@formatDateTime(utcNow(), 'yyyy-MM-dd')",
+                "GrossWeightLb": "@triggerBody()['number']",
+                "CapturedBy": "@triggerBody()['text_3']"
+              }
+            },
+            "authentication": "@parameters('$authentication')"
+          }
+        },
+        "Respond_with_Photo_Url": {
+          "type": "Response",
+          "kind": "PowerApp",
+          "runAfter": {
+            "Update_Photo_Metadata": ["Succeeded"]
+          },
+          "inputs": {
+            "statusCode": 200,
+            "body": {
+              "scalePhotoUrl": "@concat(parameters('SharePointSiteUrl (recpos_SharePointSiteUrl)'), outputs('Create_Scale_Photo_File')?['body/Path'])"
+            },
+            "schema": {
+              "type": "object",
+              "properties": {
+                "scalePhotoUrl": { "type": "string" }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "schemaVersion": "1.0.0.0"
+}

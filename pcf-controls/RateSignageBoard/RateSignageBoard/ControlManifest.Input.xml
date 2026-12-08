@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<manifest>
+  <control namespace="RecPOS" constructor="RateSignageBoard" version="1.0.0" display-name-key="RecPOS Public Rate Signage Board" description-key="High-visibility customer-facing digital signage displaying the active aluminum can payout rate, effective date, suspended-rate notice, and acceptable/prohibited materials." control-type="virtual">
+    <external-service-usage enabled="false" />
+    <property name="facilityName" display-name-key="Facility Name" description-key="Display name of recycling center" of-type="SingleLine.Text" usage="input" required="false" />
+    <property name="operatingHours" display-name-key="Operating Hours" description-key="Facility hours shown on signage" of-type="SingleLine.Text" usage="input" required="false" />
+    <property name="activeRateJson" display-name-key="Active Rate JSON" description-key="Serialized PayoutRateRecord" of-type="Multiple" usage="input" required="false" />
+    <property name="hostActionJson" display-name-key="Host Action JSON" description-key="Reserved output event channel" of-type="Multiple" usage="output" required="false" />
+    <resources>
+      <code path="index.ts" order="1" />
+      <platform-library name="React" version="16.14.0" />
+      <platform-library name="Fluent" version="9.68.0" />
+    </resources>
+  </control>
+</manifest>

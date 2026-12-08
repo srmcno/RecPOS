@@ -1,0 +1,14 @@
+<environmentvariabledefinition schemaname="recpos_FacilityCode">
+  <defaultvalue>DUR</defaultvalue>
+  <description default="Facility code prefix used for transaction numbering and scoping (DUR = Durant Recycling Facility).">
+    <label description="Facility code prefix used for transaction numbering and scoping (DUR = Durant Recycling Facility)." languagecode="1033" />
+  </description>
+  <displayname default="RecPOS Facility Code">
+    <label description="RecPOS Facility Code" languagecode="1033" />
+  </displayname>
+  <introducedversion>1.0.0.0</introducedversion>
+  <iscustomizable>1</iscustomizable>
+  <isrequired>1</isrequired>
+  <secretstore>0</secretstore>
+  <type>100000000</type>
+</environmentvariabledefinition>

@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<manifest>
+  <control namespace="RecPOS" constructor="InventoryShipmentTracker" version="1.0.0" display-name-key="RecPOS Inventory, Shipments &amp; Operating Costs" description-key="Tracks secured aluminum awaiting shipment, downstream scrap shipments and resale revenue, inventory weight variance, and monthly program operating expenses." control-type="virtual">
+    <external-service-usage enabled="false" />
+    <property name="facilityCode" display-name-key="Facility Code" description-key="Facility code (e.g. DUR)" of-type="SingleLine.Text" usage="input" required="false" />
+    <property name="currentUserName" display-name-key="Current User Name" description-key="Operations manager name" of-type="SingleLine.Text" usage="input" required="false" />
+    <property name="transactionsJson" display-name-key="Transactions JSON" description-key="Serialized CanTransactionRecord array" of-type="Multiple" usage="input" required="false" />
+    <property name="shipmentsJson" display-name-key="Shipments JSON" description-key="Serialized AluminumShipmentRecord array" of-type="Multiple" usage="input" required="false" />
+    <property name="operatingCostsJson" display-name-key="Operating Costs JSON" description-key="Serialized OperatingCostRecord array" of-type="Multiple" usage="input" required="false" />
+    <property name="hostActionJson" display-name-key="Host Action JSON" description-key="Structured ADD_SHIPMENT or ADD_OPERATING_COST action payload" of-type="Multiple" usage="output" required="false" />
+    <resources>
+      <code path="index.ts" order="1" />
+      <platform-library name="React" version="16.14.0" />
+      <platform-library name="Fluent" version="9.68.0" />
+    </resources>
+  </control>
+</manifest>

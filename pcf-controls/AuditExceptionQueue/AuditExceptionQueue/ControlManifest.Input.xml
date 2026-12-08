@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<manifest>
+  <control namespace="RecPOS" constructor="AuditExceptionQueue" version="1.0.0" display-name-key="RecPOS Audit &amp; Fraud Exception Queue" description-key="Interactive supervisor compliance queue surfacing missing scale photos, voided or adjusted transactions, duplicate license plates, high-volume loads, and unsecured storage items." control-type="virtual">
+    <external-service-usage enabled="false" />
+    <property name="dayTransactionsJson" display-name-key="Day Transactions JSON" description-key="Serialized CanTransactionRecord array for audit screening" of-type="Multiple" usage="input" required="false" />
+    <property name="userRole" display-name-key="User Role" description-key="employee | supervisor | manager" of-type="SingleLine.Text" usage="input" required="false" />
+    <property name="currentUserName" display-name-key="Current User Name" description-key="Reviewer display name" of-type="SingleLine.Text" usage="input" required="false" />
+    <property name="hostActionJson" display-name-key="Host Action JSON" description-key="Structured EXCEPTION_REVIEWED action payload" of-type="Multiple" usage="output" required="false" />
+    <resources>
+      <code path="index.ts" order="1" />
+      <platform-library name="React" version="16.14.0" />
+      <platform-library name="Fluent" version="9.68.0" />
+    </resources>
+  </control>
+</manifest>

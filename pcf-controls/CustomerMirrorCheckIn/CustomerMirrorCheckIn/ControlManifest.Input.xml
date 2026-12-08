@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<manifest>
+  <control namespace="RecPOS" constructor="CustomerMirrorCheckIn" version="1.0.0" display-name-key="RecPOS Customer Mirror &amp; Self Check-In" description-key="Customer-facing screen showing live scale weight and payout verification alongside optional self-service arrival check-in for wait-time tracking." control-type="virtual">
+    <external-service-usage enabled="false" />
+    <property name="facilityName" display-name-key="Facility Name" description-key="Display name of recycling center" of-type="SingleLine.Text" usage="input" required="false" />
+    <property name="activeRateJson" display-name-key="Active Rate JSON" description-key="Serialized active PayoutRateRecord" of-type="Multiple" usage="input" required="false" />
+    <property name="activeTransactionJson" display-name-key="Active Transaction JSON" description-key="Live transaction mirrored from scale station" of-type="Multiple" usage="input" required="false" />
+    <property name="queueJson" display-name-key="Check-In Queue JSON" description-key="Current waiting customer queue array" of-type="Multiple" usage="input" required="false" />
+    <property name="hostActionJson" display-name-key="Host Action JSON" description-key="Structured CUSTOMER_CHECKIN action payload" of-type="Multiple" usage="output" required="false" />
+    <resources>
+      <code path="index.ts" order="1" />
+      <platform-library name="React" version="16.14.0" />
+      <platform-library name="Fluent" version="9.68.0" />
+    </resources>
+  </control>
+</manifest>

@@ -1,0 +1,135 @@
+{
+  "properties": {
+    "connectionReferences": {
+      "shared_sharepointonline": {
+        "runtimeSource": "embedded",
+        "connection": { "connectionReferenceLogicalName": "recpos_sharedsharepointonline" },
+        "api": { "name": "shared_sharepointonline" }
+      },
+      "shared_office365": {
+        "runtimeSource": "embedded",
+        "connection": { "connectionReferenceLogicalName": "recpos_sharedoffice365" },
+        "api": { "name": "shared_office365" }
+      }
+    },
+    "definition": {
+      "$schema": "https://schema.management.azure.com/providers/Microsoft.Logic/schemas/2016-06-01/workflowdefinition.json#",
+      "contentVersion": "1.0.0.0",
+      "parameters": {
+        "$connections": { "defaultValue": {}, "type": "Object" },
+        "$authentication": { "defaultValue": {}, "type": "SecureObject" },
+        "SharePointSiteUrl (recpos_SharePointSiteUrl)": {
+          "defaultValue": "https://contoso.sharepoint.com/sites/RecPOS",
+          "type": "String",
+          "metadata": { "schemaName": "recpos_SharePointSiteUrl" }
+        },
+        "ManagerAlertEmail (recpos_ManagerAlertEmail)": {
+          "defaultValue": "recycling-management@contoso.com",
+          "type": "String",
+          "metadata": { "schemaName": "recpos_ManagerAlertEmail" }
+        }
+      },
+      "triggers": {
+        "manual": {
+          "type": "Request",
+          "kind": "PowerAppV2",
+          "inputs": {
+            "schema": {
+              "type": "object",
+              "properties": {
+                "text": { "title": "OverridePayloadJson", "type": "string" }
+              },
+              "required": ["text"]
+            }
+          }
+        }
+      },
+      "actions": {
+        "Parse_Override_Payload": {
+          "type": "ParseJson",
+          "runAfter": {},
+          "inputs": {
+            "content": "@json(triggerBody()['text'])",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "transactionNumber": { "type": "string" },
+                "adjustmentType": { "type": "string" },
+                "originalValue": { "type": "string" },
+                "adjustedValue": { "type": "string" },
+                "reason": { "type": "string" },
+                "requestedBy": { "type": "string" },
+                "authorizedBy": { "type": "string" }
+              }
+            }
+          }
+        },
+        "Create_Immutable_Adjustment_Log": {
+          "type": "OpenApiConnection",
+          "runAfter": { "Parse_Override_Payload": ["Succeeded"] },
+          "inputs": {
+            "host": {
+              "connectionName": "shared_sharepointonline",
+              "operationId": "PostItem",
+              "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+            },
+            "parameters": {
+              "dataset": "@parameters('SharePointSiteUrl (recpos_SharePointSiteUrl)')",
+              "table": "RecPOS_TransactionAdjustments",
+              "item": {
+                "Title": "@concat('ADJ-', body('Parse_Override_Payload')?['transactionNumber'])",
+                "AdjustmentId": "@concat('ADJ-', formatDateTime(utcNow(), 'yyyyMMddHHmmss'))",
+                "TransactionNumber": "@body('Parse_Override_Payload')?['transactionNumber']",
+                "AdjustmentType": { "Value": "@body('Parse_Override_Payload')?['adjustmentType']" },
+                "OriginalValue": "@body('Parse_Override_Payload')?['originalValue']",
+                "AdjustedValue": "@body('Parse_Override_Payload')?['adjustedValue']",
+                "Reason": "@body('Parse_Override_Payload')?['reason']",
+                "RequestedBy": "@body('Parse_Override_Payload')?['requestedBy']",
+                "AuthorizedBy": "@body('Parse_Override_Payload')?['authorizedBy']",
+                "AuthorizedDateTime": "@utcNow()"
+              }
+            },
+            "authentication": "@parameters('$authentication')"
+          }
+        },
+        "Notify_Management_of_Override": {
+          "type": "OpenApiConnection",
+          "runAfter": { "Create_Immutable_Adjustment_Log": ["Succeeded"] },
+          "inputs": {
+            "host": {
+              "connectionName": "shared_office365",
+              "operationId": "SendEmailV2",
+              "apiId": "/providers/Microsoft.PowerApps/apis/shared_office365"
+            },
+            "parameters": {
+              "emailMessage/To": "@parameters('ManagerAlertEmail (recpos_ManagerAlertEmail)')",
+              "emailMessage/Subject": "[RecPOS Audit] Supervisor @{body('Parse_Override_Payload')?['adjustmentType']} — @{body('Parse_Override_Payload')?['transactionNumber']}",
+              "emailMessage/Body": "<p>A supervisor override/void was authorized:</p><ul><li><b>Transaction:</b> @{body('Parse_Override_Payload')?['transactionNumber']}</li><li><b>Type:</b> @{body('Parse_Override_Payload')?['adjustmentType']}</li><li><b>Original:</b> @{body('Parse_Override_Payload')?['originalValue']}</li><li><b>Adjusted:</b> @{body('Parse_Override_Payload')?['adjustedValue']}</li><li><b>Reason:</b> @{body('Parse_Override_Payload')?['reason']}</li><li><b>Authorized By:</b> @{body('Parse_Override_Payload')?['authorizedBy']}</li></ul>"
+            },
+            "authentication": "@parameters('$authentication')"
+          }
+        },
+        "Respond_to_Canvas_App": {
+          "type": "Response",
+          "kind": "PowerApp",
+          "runAfter": { "Notify_Management_of_Override": ["Succeeded"] },
+          "inputs": {
+            "statusCode": 200,
+            "body": {
+              "adjustmentId": "@outputs('Create_Immutable_Adjustment_Log')?['body/AdjustmentId']",
+              "status": "Logged"
+            },
+            "schema": {
+              "type": "object",
+              "properties": {
+                "adjustmentId": { "type": "string" },
+                "status": { "type": "string" }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "schemaVersion": "1.0.0.0"
+}

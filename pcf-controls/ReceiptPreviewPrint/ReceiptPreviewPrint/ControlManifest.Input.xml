@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<manifest>
+  <control namespace="RecPOS" constructor="ReceiptPreviewPrint" version="1.0.0" display-name-key="RecPOS Customer Receipt Preview &amp; Print" description-key="Renders thermal-ready and printable customer cash payout receipts containing transaction number, date/time, net payable weight, price per pound, and total payment." control-type="virtual">
+    <external-service-usage enabled="false" />
+    <property name="receiptJson" display-name-key="Receipt Data JSON" description-key="Serialized ReceiptData object from completed transaction" of-type="Multiple" usage="input" required="false" />
+    <property name="receiptHtml" display-name-key="Generated Receipt HTML" description-key="Printable 80mm thermal HTML receipt emitted to host" of-type="Multiple" usage="output" required="false" />
+    <property name="hostActionJson" display-name-key="Host Action JSON" description-key="Structured PRINTED or RECEIPT_DONE event emitted to host" of-type="Multiple" usage="output" required="false" />
+    <resources>
+      <code path="index.ts" order="1" />
+      <platform-library name="React" version="16.14.0" />
+      <platform-library name="Fluent" version="9.68.0" />
+    </resources>
+  </control>
+</manifest>

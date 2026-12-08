@@ -1,0 +1,47 @@
+name: Build RecPOS Power Platform Solutions
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  build-and-pack:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - name: Setup .NET SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build shared-core & run unit tests
+        run: |
+          npm run build:core
+          npm test
+
+      - name: Build & ESLint-verify all 12 PCF controls
+        run: npm run build:pcf
+
+      - name: Build Unmanaged & Managed Power Platform Solution ZIPs
+        run: npm run build:solutions
+
+      - name: Upload Solution ZIP Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: recpos-powerplatform-solutions
+          path: |
+            solutions/RecPOS.Core/bin/Release/*.zip
+            solutions/RecPOS.Apps/bin/Release/*.zip

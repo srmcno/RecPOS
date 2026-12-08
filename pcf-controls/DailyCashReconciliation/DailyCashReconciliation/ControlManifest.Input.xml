@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<manifest>
+  <control namespace="RecPOS" constructor="DailyCashReconciliation" version="1.0.0" display-name-key="RecPOS Daily Cash &amp; Shift Reconciliation" description-key="Beginning and end-of-day cash kiosk reconciliation ledger with automated pounds-vs-cash comparison, cash variance detection, prior-day discrepancy lock, and dual employee/supervisor sign-off." control-type="virtual">
+    <external-service-usage enabled="false" />
+    <property name="facilityCode" display-name-key="Facility Code" description-key="Facility prefix (e.g. DUR)" of-type="SingleLine.Text" usage="input" required="false" />
+    <property name="operatingDate" display-name-key="Operating Date" description-key="Operating date YYYY-MM-DD" of-type="SingleLine.Text" usage="input" required="false" />
+    <property name="userRole" display-name-key="User Role" description-key="employee | supervisor | manager" of-type="SingleLine.Text" usage="input" required="false" />
+    <property name="currentUserName" display-name-key="Current User Name" description-key="Signed-in user name" of-type="SingleLine.Text" usage="input" required="false" />
+    <property name="currentReconciliationJson" display-name-key="Current Day Reconciliation JSON" description-key="Serialized DailyReconciliationRecord for today" of-type="Multiple" usage="input" required="false" />
+    <property name="priorReconciliationJson" display-name-key="Prior Day Reconciliation JSON" description-key="Serialized previous operating day reconciliation for discrepancy lock check" of-type="Multiple" usage="input" required="false" />
+    <property name="dayTransactionsJson" display-name-key="Operating Day Transactions JSON" description-key="Serialized CanTransactionRecord array for today" of-type="Multiple" usage="input" required="false" />
+    <property name="hostActionJson" display-name-key="Host Action JSON" description-key="Structured SAVE_RECONCILIATION action payload" of-type="Multiple" usage="output" required="false" />
+    <resources>
+      <code path="index.ts" order="1" />
+      <platform-library name="React" version="16.14.0" />
+      <platform-library name="Fluent" version="9.68.0" />
+    </resources>
+  </control>
+</manifest>

@@ -1,0 +1,159 @@
+# RecPOS — App 4: Program Admin & Pilot Analytics (Canvas App Shell hosting 4 PCF Controls)
+# Data Sources: RecPOS_PayoutRates, RecPOS_ReceivingBins, RecPOS_BinTareAudits,
+#               RecPOS_CanTransactions, RecPOS_DailyReconciliations,
+#               RecPOS_AluminumShipments, RecPOS_ProgramOperatingCosts
+
+App As appinfo:
+    OnStart: |-
+        Set(gFacilityCode, "DUR");
+        Set(gCurrentUserName, User().FullName);
+        Set(gActiveTab, "kpi");
+        ClearCollect(colRates, SortByColumns(Filter(RecPOS_PayoutRates, FacilityCode = gFacilityCode), "EffectiveDateTime", SortOrder.Descending));
+        ClearCollect(colBins, Filter(RecPOS_ReceivingBins, FacilityCode = gFacilityCode));
+        ClearCollect(colBinAudits, SortByColumns(RecPOS_BinTareAudits, "VerificationDate", SortOrder.Descending));
+        ClearCollect(colAllTxns, Filter(RecPOS_CanTransactions, FacilityCode = gFacilityCode));
+        ClearCollect(colReconciliations, Filter(RecPOS_DailyReconciliations, FacilityCode = gFacilityCode));
+        ClearCollect(colShipments, Filter(RecPOS_AluminumShipments, FacilityCode = gFacilityCode));
+        ClearCollect(colCosts, Filter(RecPOS_ProgramOperatingCosts, FacilityCode = gFacilityCode));
+
+ScrAdminHub As screen:
+    Fill: =RGBA(245, 247, 250, 1)
+
+    KpiDashboardHost As RecPOS.PilotKpiDashboard:
+        Visible: =gActiveTab = "kpi"
+        X: =0
+        Y: =56
+        Width: =Parent.Width
+        Height: =Parent.Height - 56
+        facilityName: ="Durant Recycling Facility (90-Day Pilot)"
+        transactionsJson: =JSON(colAllTxns)
+        shipmentsJson: =JSON(colShipments)
+        operatingCostsJson: =JSON(colCosts)
+        reconciliationsJson: =JSON(colReconciliations)
+
+    RateManagerHost As RecPOS.RateAndQuoteManager:
+        Visible: =gActiveTab = "rates"
+        X: =0
+        Y: =56
+        Width: =Parent.Width
+        Height: =Parent.Height - 56
+        facilityCode: =gFacilityCode
+        currentUserName: =gCurrentUserName
+        ratesJson: =JSON(colRates)
+        OnChange: |-
+            With(
+                { action: ParseJSON(Self.hostActionJson) },
+                Switch(
+                    Text(action.actionType),
+                    "PUBLISH_RATE",
+                        Patch(
+                            RecPOS_PayoutRates,
+                            Defaults(RecPOS_PayoutRates),
+                            {
+                                Title: Text(action.payload.id),
+                                RateId: Text(action.payload.id),
+                                FacilityCode: gFacilityCode,
+                                PayoutRatePerLb: Value(action.payload.payoutRatePerLb),
+                                EffectiveDateTime: DateTimeValue(Text(action.payload.effectiveDateTime)),
+                                RateStatus: { Value: Text(action.payload.status) },
+                                SuspensionReason: Text(action.payload.suspensionReason),
+                                BuyerName: Text(action.payload.buyerName),
+                                BuyerQuotePerLb: Value(action.payload.buyerQuotePerLb),
+                                BuyerQuoteDate: DateTimeValue(Text(action.payload.buyerQuoteDate)),
+                                BuyerQuoteReference: Text(action.payload.buyerQuoteReference),
+                                ApprovedBy: gCurrentUserName
+                            }
+                        );
+                        ClearCollect(colRates, SortByColumns(Filter(RecPOS_PayoutRates, FacilityCode = gFacilityCode), "EffectiveDateTime", SortOrder.Descending))
+                )
+            )
+
+    BinRegistryHost As RecPOS.BinTareRegistry:
+        Visible: =gActiveTab = "bins"
+        X: =0
+        Y: =56
+        Width: =Parent.Width
+        Height: =Parent.Height - 56
+        facilityCode: =gFacilityCode
+        currentUserName: =gCurrentUserName
+        binsJson: =JSON(colBins)
+        auditsJson: =JSON(colBinAudits)
+        OnChange: |-
+            With(
+                { action: ParseJSON(Self.hostActionJson) },
+                If(
+                    Text(action.actionType) = "LOG_BIN_AUDIT",
+                    Patch(
+                        RecPOS_BinTareAudits,
+                        Defaults(RecPOS_BinTareAudits),
+                        {
+                            Title: Concatenate(Text(action.payload.binNumber), "-", Text(Today(), "yyyyMMdd")),
+                            BinNumber: Text(action.payload.binNumber),
+                            VerificationDate: Now(),
+                            PreviousTareWeightLb: Value(action.payload.previousTareWeightLb),
+                            MeasuredTareWeightLb: Value(action.payload.measuredTareWeightLb),
+                            VarianceLb: Value(action.payload.varianceLb),
+                            VerifiedBy: gCurrentUserName,
+                            ActionTaken: { Value: Text(action.payload.actionTaken) },
+                            Notes: Text(action.payload.notes)
+                        }
+                    );
+                    ClearCollect(colBins, Filter(RecPOS_ReceivingBins, FacilityCode = gFacilityCode));
+                    ClearCollect(colBinAudits, SortByColumns(RecPOS_BinTareAudits, "VerificationDate", SortOrder.Descending))
+                )
+            )
+
+    InventoryHost As RecPOS.InventoryShipmentTracker:
+        Visible: =gActiveTab = "inventory"
+        X: =0
+        Y: =56
+        Width: =Parent.Width
+        Height: =Parent.Height - 56
+        facilityCode: =gFacilityCode
+        currentUserName: =gCurrentUserName
+        transactionsJson: =JSON(colAllTxns)
+        shipmentsJson: =JSON(colShipments)
+        operatingCostsJson: =JSON(colCosts)
+        OnChange: |-
+            With(
+                { action: ParseJSON(Self.hostActionJson) },
+                Switch(
+                    Text(action.actionType),
+                    "ADD_SHIPMENT",
+                        Patch(
+                            RecPOS_AluminumShipments,
+                            Defaults(RecPOS_AluminumShipments),
+                            {
+                                Title: Text(action.payload.id),
+                                ShipmentId: Text(action.payload.id),
+                                FacilityCode: gFacilityCode,
+                                ShipmentDate: DateTimeValue(Text(action.payload.shipmentDate)),
+                                BuyerName: Text(action.payload.buyerName),
+                                ShippedWeightLb: Value(action.payload.shippedWeightLb),
+                                SalePricePerLb: Value(action.payload.salePricePerLb),
+                                GrossSalesRevenue: Value(action.payload.grossSalesRevenue),
+                                HaulingCost: Value(action.payload.haulingCost),
+                                ScaleTicketReference: Text(action.payload.scaleTicketReference),
+                                LotStatus: { Value: Text(action.payload.lotStatus) },
+                                Notes: Text(action.payload.notes)
+                            }
+                        );
+                        ClearCollect(colShipments, Filter(RecPOS_AluminumShipments, FacilityCode = gFacilityCode)),
+                    "ADD_OPERATING_COST",
+                        Patch(
+                            RecPOS_ProgramOperatingCosts,
+                            Defaults(RecPOS_ProgramOperatingCosts),
+                            {
+                                Title: Text(action.payload.vendorOrDescription),
+                                CostId: Text(action.payload.id),
+                                FacilityCode: gFacilityCode,
+                                PeriodMonth: Text(action.payload.periodMonth),
+                                CostCategory: { Value: Text(action.payload.category) },
+                                Amount: Value(action.payload.amount),
+                                VendorOrDescription: Text(action.payload.vendorOrDescription),
+                                RecordedBy: gCurrentUserName
+                            }
+                        );
+                        ClearCollect(colCosts, Filter(RecPOS_ProgramOperatingCosts, FacilityCode = gFacilityCode))
+                )
+            )

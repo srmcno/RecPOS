@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<manifest>
+  <control namespace="RecPOS" constructor="PilotKpiDashboard" version="1.0.0" display-name-key="RecPOS Pilot KPI &amp; Financial Dashboard" description-key="Daily, weekly, monthly, and 90-day Durant pilot executive dashboard computing all 10 program Key Performance Measures, Net Program Contribution, wait times, contamination, and CSV exports." control-type="virtual">
+    <external-service-usage enabled="false" />
+    <property name="facilityName" display-name-key="Facility Name" description-key="Facility title shown on executive dashboard" of-type="SingleLine.Text" usage="input" required="false" />
+    <property name="transactionsJson" display-name-key="Transactions JSON" description-key="Serialized CanTransactionRecord array" of-type="Multiple" usage="input" required="false" />
+    <property name="shipmentsJson" display-name-key="Shipments JSON" description-key="Serialized AluminumShipmentRecord array" of-type="Multiple" usage="input" required="false" />
+    <property name="operatingCostsJson" display-name-key="Operating Costs JSON" description-key="Serialized OperatingCostRecord array" of-type="Multiple" usage="input" required="false" />
+    <property name="reconciliationsJson" display-name-key="Daily Reconciliations JSON" description-key="Serialized DailyReconciliationRecord array" of-type="Multiple" usage="input" required="false" />
+    <property name="hostActionJson" display-name-key="Host Action JSON" description-key="Structured EXPORT_KPI_CSV action payload" of-type="Multiple" usage="output" required="false" />
+    <resources>
+      <code path="index.ts" order="1" />
+      <platform-library name="React" version="16.14.0" />
+      <platform-library name="Fluent" version="9.68.0" />
+    </resources>
+  </control>
+</manifest>

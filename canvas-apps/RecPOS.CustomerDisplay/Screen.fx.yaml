@@ -1,0 +1,75 @@
+# RecPOS — App 2: Customer Rate Display & Check-In (Canvas App Shell hosting 2 PCF Controls)
+# Operates in Rate Signage Mode (overhead display) or Live Customer Scale Mirror + Check-In Tablet Mode.
+# Data Sources: RecPOS_PayoutRates, RecPOS_CanTransactions, RecPOS_CustomerQueue
+
+App As appinfo:
+    OnStart: |-
+        Set(gFacilityCode, "DUR");
+        Set(gDisplayMode, Coalesce(Param("mode"), "signage"));
+        Set(gActiveRate, First(SortByColumns(Filter(RecPOS_PayoutRates, FacilityCode = gFacilityCode), "EffectiveDateTime", SortOrder.Descending)));
+        Set(gLatestTxn, First(SortByColumns(Filter(RecPOS_CanTransactions, FacilityCode = gFacilityCode && OperatingDate = Text(Today(), "yyyy-mm-dd")), "TransactionDateTime", SortOrder.Descending)));
+        ClearCollect(colQueue, Filter(RecPOS_CustomerQueue, FacilityCode = gFacilityCode && QueueStatus.Value = "Waiting"));
+
+ScrRateSignage As screen:
+    Fill: =RGBA(13, 27, 42, 1)
+
+    AutoRefreshTimer As timer:
+        Duration: =15000
+        Repeat: =true
+        AutoStart: =true
+        Visible: =false
+        OnTimerEnd: |-
+            Refresh(RecPOS_PayoutRates);
+            Set(gActiveRate, First(SortByColumns(Filter(RecPOS_PayoutRates, FacilityCode = gFacilityCode), "EffectiveDateTime", SortOrder.Descending)));
+
+    RateBoardHost As RecPOS.RateSignageBoard:
+        X: =0
+        Y: =0
+        Width: =Parent.Width
+        Height: =Parent.Height
+        facilityName: ="Durant Recycling Facility"
+        activeRateJson: =JSON(gActiveRate)
+        operatingHours: ="Mon–Sat 8:00 AM – 5:00 PM"
+
+ScrCustomerMirrorCheckIn As screen:
+    Fill: =RGBA(245, 247, 250, 1)
+
+    LiveMirrorTimer As timer:
+        Duration: =5000
+        Repeat: =true
+        AutoStart: =true
+        Visible: =false
+        OnTimerEnd: |-
+            Refresh(RecPOS_CanTransactions);
+            Set(gLatestTxn, First(SortByColumns(Filter(RecPOS_CanTransactions, FacilityCode = gFacilityCode && OperatingDate = Text(Today(), "yyyy-mm-dd")), "TransactionDateTime", SortOrder.Descending)));
+
+    MirrorCheckInHost As RecPOS.CustomerMirrorCheckIn:
+        X: =0
+        Y: =0
+        Width: =Parent.Width
+        Height: =Parent.Height
+        facilityName: ="Durant Recycling Facility"
+        activeRateJson: =JSON(gActiveRate)
+        activeTransactionJson: =JSON(gLatestTxn)
+        queueJson: =JSON(colQueue)
+        OnChange: |-
+            With(
+                { action: ParseJSON(Self.hostActionJson) },
+                If(
+                    Text(action.actionType) = "CUSTOMER_CHECKIN",
+                    Patch(
+                        RecPOS_CustomerQueue,
+                        Defaults(RecPOS_CustomerQueue),
+                        {
+                            Title: Text(action.payload.customerName),
+                            FacilityCode: gFacilityCode,
+                            CustomerName: Text(action.payload.customerName),
+                            VehicleLicensePlate: Upper(Text(action.payload.vehicleLicensePlate)),
+                            CheckedInAt: Now(),
+                            PrivacyAcknowledged: Boolean(action.payload.privacyAcknowledged),
+                            QueueStatus: { Value: "Waiting" }
+                        }
+                    );
+                    ClearCollect(colQueue, Filter(RecPOS_CustomerQueue, FacilityCode = gFacilityCode && QueueStatus.Value = "Waiting"))
+                )
+            )

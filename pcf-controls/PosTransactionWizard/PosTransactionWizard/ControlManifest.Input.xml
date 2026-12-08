@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<manifest>
+  <control namespace="RecPOS" constructor="PosTransactionWizard" version="1.0.0" display-name-key="RecPOS Purchasing Station Wizard" description-key="Guided 8-step aluminum can purchasing workflow with locked tare/rate calculations, contamination screening, mandatory scale photo verification, duplicate plate alerts, and secured-storage handoff." control-type="virtual">
+    <external-service-usage enabled="false" />
+    <property name="facilityCode" display-name-key="Facility Code" description-key="Facility prefix (e.g. DUR)" of-type="SingleLine.Text" usage="input" required="false" />
+    <property name="facilityName" display-name-key="Facility Name" description-key="Display name of recycling facility" of-type="SingleLine.Text" usage="input" required="false" />
+    <property name="currentUserName" display-name-key="Current User Name" description-key="Employee display name" of-type="SingleLine.Text" usage="input" required="false" />
+    <property name="currentUserId" display-name-key="Current User ID" description-key="Employee email or ID" of-type="SingleLine.Text" usage="input" required="false" />
+    <property name="userRole" display-name-key="User Role" description-key="employee | supervisor | manager" of-type="SingleLine.Text" usage="input" required="false" />
+    <property name="activeRateJson" display-name-key="Active Rate JSON" description-key="Serialized active PayoutRateRecord" of-type="Multiple" usage="input" required="false" />
+    <property name="binsJson" display-name-key="Approved Bins JSON" description-key="Serialized ReceivingBinRecord array" of-type="Multiple" usage="input" required="false" />
+    <property name="recentTransactionsJson" display-name-key="Recent Transactions JSON" description-key="Serialized recent CanTransactionRecord array for duplicate plate detection" of-type="Multiple" usage="input" required="false" />
+    <property name="confirmedTransactionJson" display-name-key="Confirmed Transaction JSON" description-key="Server response from CommitTransaction Flow" of-type="Multiple" usage="input" required="false" />
+    <property name="hostActionJson" display-name-key="Host Action JSON" description-key="Structured action payload emitted to Canvas App OnChange" of-type="Multiple" usage="output" required="false" />
+    <resources>
+      <code path="index.ts" order="1" />
+      <platform-library name="React" version="16.14.0" />
+      <platform-library name="Fluent" version="9.68.0" />
+    </resources>
+  </control>
+</manifest>
